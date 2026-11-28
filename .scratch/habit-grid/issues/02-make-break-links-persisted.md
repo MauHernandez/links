@@ -4,12 +4,16 @@
 
 **Blocked by:** 01 (Scaffold the repo and see the grid).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Clicking an empty completable circle makes a **Link**; the circle fills.
-- [ ] Clicking a filled circle breaks the **Link**; the circle empties. No confirmation step.
-- [ ] Backfill works: a past completable Day can be Linked at any time (e.g. Start Date Jan 1, today Jan 5 → Days 1–5 all Linkable).
-- [ ] Attempting to Link a **Future Day** is rejected and leaves state unchanged; Future circles are not interactive.
-- [ ] All Habits and Links persist to `localStorage` automatically on change — no save button — and are restored on reload.
-- [ ] First-ever run (no persisted state) seeds three placeholder Habits and sets the Start Date to today's local date.
-- [ ] Model make/break logic and Future-Day rejection are covered by seam tests asserting only observable outcomes (toggle symmetry, backfill allowed, future rejected).
+- [x] Clicking an empty completable circle makes a **Link**; the circle fills.
+- [x] Clicking a filled circle breaks the **Link**; the circle empties. No confirmation step.
+- [x] Backfill works: a past completable Day can be Linked at any time (e.g. Start Date Jan 1, today Jan 5 → Days 1–5 all Linkable).
+- [x] Attempting to Link a **Future Day** is rejected and leaves state unchanged; Future circles are not interactive.
+- [x] All Habits and Links persist to `localStorage` automatically on change — no save button — and are restored on reload.
+- [x] First-ever run (no persisted state) seeds three placeholder Habits and sets the Start Date to today's local date.
+- [x] Model make/break logic and Future-Day rejection are covered by seam tests asserting only observable outcomes (toggle symmetry, backfill allowed, future rejected).
+
+## Comments
+
+- Resolved on `feat/habit-grid` at commit `dd22792`. 19/19 model seam tests pass; `npm run build` succeeds; verified end-to-end in the browser (first-run seed, toggle, reload-persist). Model: `makeLink(state, {habitId, date, today})` (rejects Future Days, idempotent), `breakLink(state, {habitId, date})`. Storage adapter `src/adapters/storage.ts` (`loadGridState`/`saveGridState`, key `links:grid-state`), hydrated in `App.tsx` via `loadGridState() ?? createInitialState(today)` with auto-save effect. Circles are now `<button>`s; `HabitGrid` takes `onToggleLink`.
