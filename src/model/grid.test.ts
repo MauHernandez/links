@@ -4,6 +4,8 @@ import {
   breakLink,
   buildDayList,
   createInitialState,
+  isPerfectDay,
+  linkCount,
   makeLink,
   removeHabit,
   renameHabit,
@@ -276,6 +278,95 @@ describe('removeHabit — removing drops the Habit and its Links', () => {
     removeHabit(before, { habitId: 'habit-1' })
     expect(before.habits).toHaveLength(2)
     expect(before.links).toHaveLength(3)
+  })
+})
+
+describe('linkCount — a Habit’s progress is its count of Links', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [
+      { habitId: 'habit-1', date: '2026-01-02' },
+      { habitId: 'habit-1', date: '2026-01-03' },
+      { habitId: 'habit-2', date: '2026-01-02' },
+    ],
+  })
+
+  it('counts only the Links made for that Habit', () => {
+    expect(linkCount(base(), 'habit-1')).toBe(2)
+    expect(linkCount(base(), 'habit-2')).toBe(1)
+  })
+
+  it('is zero for a Habit with no Links', () => {
+    const state = { ...base(), links: [] }
+    expect(linkCount(state, 'habit-1')).toBe(0)
+  })
+
+  it('is zero for an unknown Habit id', () => {
+    expect(linkCount(base(), 'habit-ghost')).toBe(0)
+  })
+
+  it('reflects a newly made Link', () => {
+    const next = makeLink(base(), {
+      habitId: 'habit-2',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+    expect(linkCount(next, 'habit-2')).toBe(2)
+  })
+})
+
+describe('isPerfectDay — every current Habit Linked on a Day', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [
+      { habitId: 'habit-1', date: '2026-01-02' },
+      { habitId: 'habit-2', date: '2026-01-02' },
+      { habitId: 'habit-1', date: '2026-01-03' },
+    ],
+  })
+
+  it('is true when every current Habit is Linked on the Day', () => {
+    expect(isPerfectDay(base(), '2026-01-02')).toBe(true)
+  })
+
+  it('is false when some Habit is not Linked on the Day', () => {
+    // Only habit-1 is Linked on Jan 3.
+    expect(isPerfectDay(base(), '2026-01-03')).toBe(false)
+  })
+
+  it('is false for a Day with no Links at all', () => {
+    expect(isPerfectDay(base(), '2026-01-04')).toBe(false)
+  })
+
+  it('is false when there are no Habits (an empty grid is never perfect)', () => {
+    const state = { startDate: '2026-01-01', habits: [], links: [] }
+    expect(isPerfectDay(state, '2026-01-02')).toBe(false)
+  })
+
+  it('adding a new Habit can turn a previously perfect Day non-perfect', () => {
+    const before = base()
+    expect(isPerfectDay(before, '2026-01-02')).toBe(true)
+
+    // The new Habit has no Link on Jan 2, so the Day is no longer perfect.
+    const after = addHabit(before)
+    expect(isPerfectDay(after, '2026-01-02')).toBe(false)
+  })
+
+  it('removing the un-Linked Habit can restore a perfect Day', () => {
+    const after = addHabit(base())
+    expect(isPerfectDay(after, '2026-01-02')).toBe(false)
+
+    const newHabitId = after.habits[after.habits.length - 1].id
+    const restored = removeHabit(after, { habitId: newHabitId })
+    expect(isPerfectDay(restored, '2026-01-02')).toBe(true)
   })
 })
 

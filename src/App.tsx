@@ -63,7 +63,7 @@ function App() {
     setState((current) => removeHabit(current, { habitId }))
 
   return (
-    <main className="min-h-full bg-neutral-50">
+    <main className="h-full bg-neutral-50">
       <HabitGrid
         state={state}
         days={days}

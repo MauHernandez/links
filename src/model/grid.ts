@@ -167,6 +167,27 @@ export function removeHabit(
   }
 }
 
+/**
+ * Report a Habit's progress: the count of Links made for that Habit id. An
+ * unknown id (or a Habit with no Links) reports 0. Pure query over state; no
+ * clock involved.
+ */
+export function linkCount(state: GridState, habitId: string): number {
+  return state.links.filter((link) => link.habitId === habitId).length
+}
+
+/**
+ * Detect a perfect Day: true only when EVERY current Habit (state.habits) has a
+ * Link on the given Day. An empty grid (no Habits) is never perfect — a Day with
+ * nothing to complete does not count as a strong day. Pure query over state;
+ * perfection is defined against the *current* Habits, so adding a Habit can turn
+ * a previously perfect Day non-perfect and removing one can restore it.
+ */
+export function isPerfectDay(state: GridState, date: IsoDate): boolean {
+  if (state.habits.length === 0) return false
+  return state.habits.every((habit) => hasLink(state, habit.id, date))
+}
+
 /** One Day row in the grid, already classified relative to the injected Today. */
 export interface Day {
   date: IsoDate
