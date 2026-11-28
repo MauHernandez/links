@@ -4,11 +4,15 @@
 
 **Blocked by:** 02 (Make & break Links, persisted).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A column header is editable inline (click, type) to rename its **Habit**.
-- [ ] The user can add a new Habit column.
-- [ ] The user can remove a Habit column, which also removes that Habit's **Links**.
-- [ ] Each Habit has a stable id independent of its name; renaming preserves all existing Links for that Habit.
-- [ ] Habit edits (add / rename / remove) persist and survive reload.
-- [ ] Model add / rename / remove is covered by seam tests, including that a rename preserves Links and a remove drops the Habit and its Links.
+- [x] A column header is editable inline (click, type) to rename its **Habit**.
+- [x] The user can add a new Habit column.
+- [x] The user can remove a Habit column, which also removes that Habit's **Links**.
+- [x] Each Habit has a stable id independent of its name; renaming preserves all existing Links for that Habit.
+- [x] Habit edits (add / rename / remove) persist and survive reload.
+- [x] Model add / rename / remove is covered by seam tests, including that a rename preserves Links and a remove drops the Habit and its Links.
+
+## Comments
+
+- Resolved on `feat/habit-grid` at commit `b989ded`. 34/34 model seam tests pass; `npm run build` and lint clean. Model: `addHabit(state)`, `renameHabit(state,{habitId,name})` (preserves Links), `removeHabit(state,{habitId})` (drops Habit + its Links). Ids are deterministic/pure via `nextHabitId` (`habit-<highest+1>`, never reused) — keeps the model pure/testable. `HabitGrid` gains `onAddHabit`/`onRenameHabit`/`onRemoveHabit`; headers are controlled inputs, per-column Remove button, trailing "+" to add. Storage unchanged (whole-state serializer).
