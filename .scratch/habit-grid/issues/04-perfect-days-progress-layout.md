@@ -4,12 +4,16 @@
 
 **Blocked by:** 03 (Edit Habits).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A Day where every current Habit is Linked gets a subtle full-row highlight; nothing noisy.
-- [ ] Each Habit displays its Link count (its progress).
-- [ ] Desktop: grid is centered with surrounding whitespace. Mobile: grid uses full screen width.
-- [ ] Columns are fixed-width; when they exceed the available space the grid scrolls horizontally with the Day-label column frozen in place.
-- [ ] On load, the view is positioned at Today; scrolling up reaches the Start Date.
-- [ ] The Start Date row stays pinned at the top until the grid outgrows the viewport, then the grid scrolls vertically.
-- [ ] Perfect-day detection is covered by seam tests, including that adding a new Habit can turn a previously perfect Day non-perfect.
+- [x] A Day where every current Habit is Linked gets a subtle full-row highlight; nothing noisy.
+- [x] Each Habit displays its Link count (its progress).
+- [x] Desktop: grid is centered with surrounding whitespace. Mobile: grid uses full screen width.
+- [x] Columns are fixed-width; when they exceed the available space the grid scrolls horizontally with the Day-label column frozen in place.
+- [x] On load, the view is positioned at Today; scrolling up reaches the Start Date.
+- [x] The Start Date row stays pinned at the top until the grid outgrows the viewport, then the grid scrolls vertically.
+- [x] Perfect-day detection is covered by seam tests, including that adding a new Habit can turn a previously perfect Day non-perfect.
+
+## Comments
+
+- Resolved on `feat/habit-grid` at commit `c5a2ef0`. 44/44 model seam tests pass; `npm run build` and lint clean. Model queries: `linkCount(state, habitId)`, `isPerfectDay(state, date)` (false when no habits). Layout: single scroll container with `sticky` frozen Day-label column + Habit header (z-layered corner), `mx-auto` centering, scroll-to-Today via `scrollIntoView` on mount; perfect-Day = quiet `bg-emerald-50` wash (Today's amber wins when both). Caveat carried to code-review: sticky-freeze / scroll-to-Today not browser-verified by the implementer.
