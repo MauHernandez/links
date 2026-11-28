@@ -16,14 +16,20 @@ function formatDayLabel(date: IsoDate): string {
 interface HabitGridProps {
   state: GridState
   days: Day[]
+  /** Forward a circle click back into the model (make on empty, break on filled). */
+  onToggleLink: (habitId: string, date: IsoDate) => void
 }
 
 /**
- * Read-only grid adapter: renders Habit columns, Day rows, and a circle per
- * (Habit, Day) cell straight from model output. No domain logic lives here.
+ * Grid adapter: renders Habit columns, Day rows, and a circle per (Habit, Day)
+ * cell straight from model output, and forwards click intents via onToggleLink.
+ * No domain logic lives here — make/break and Future-Day rules are the model's.
  */
-export function HabitGrid({ state, days }: HabitGridProps) {
-  const { habits } = state
+export function HabitGrid({ state, days, onToggleLink }: HabitGridProps) {
+  const { habits, links } = state
+
+  const isLinked = (habitId: string, date: IsoDate) =>
+    links.some((link) => link.habitId === habitId && link.date === date)
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -71,19 +77,36 @@ export function HabitGrid({ state, days }: HabitGridProps) {
                       </span>
                     ) : null}
                   </th>
-                  {habits.map((habit) => (
-                    <td key={habit.id} className="px-2 py-1.5 text-center">
-                      <span
-                        aria-disabled={isFuture || undefined}
-                        title={isFuture ? 'Future Day — locked' : undefined}
-                        className={`inline-block h-6 w-6 rounded-full border-2 ${
-                          isFuture
-                            ? 'border-dashed border-neutral-200 bg-transparent opacity-40'
-                            : 'border-neutral-300 bg-white'
-                        }`}
-                      />
-                    </td>
-                  ))}
+                  {habits.map((habit, index) => {
+                    const label = habit.name || `Habit ${index + 1}`
+                    if (isFuture) {
+                      return (
+                        <td key={habit.id} className="px-2 py-1.5 text-center">
+                          <span
+                            aria-hidden="true"
+                            title="Future Day — locked"
+                            className="inline-block h-6 w-6 rounded-full border-2 border-dashed border-neutral-200 bg-transparent opacity-40"
+                          />
+                        </td>
+                      )
+                    }
+                    const linked = isLinked(habit.id, day.date)
+                    return (
+                      <td key={habit.id} className="px-2 py-1.5 text-center">
+                        <button
+                          type="button"
+                          aria-pressed={linked}
+                          aria-label={`${linked ? 'Break' : 'Make'} Link: ${label} on ${formatDayLabel(day.date)}`}
+                          onClick={() => onToggleLink(habit.id, day.date)}
+                          className={`inline-block h-6 w-6 rounded-full border-2 transition-colors ${
+                            linked
+                              ? 'border-neutral-900 bg-neutral-900'
+                              : 'border-neutral-300 bg-white hover:border-neutral-500'
+                          }`}
+                        />
+                      </td>
+                    )
+                  })}
                 </tr>
               )
             })}

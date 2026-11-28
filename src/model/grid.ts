@@ -43,6 +43,60 @@ export function createInitialState(today: IsoDate): GridState {
   return { startDate: today, habits, links: [] }
 }
 
+export interface MakeLinkArgs {
+  /** Which Habit to Link, by stable id. */
+  habitId: string
+  /** The Day to Link, as `YYYY-MM-DD`. */
+  date: IsoDate
+  /** The injected current date. Never read from the clock inside the model. */
+  today: IsoDate
+}
+
+export interface BreakLinkArgs {
+  habitId: string
+  date: IsoDate
+}
+
+function hasLink(state: GridState, habitId: string, date: IsoDate): boolean {
+  return state.links.some(
+    (link) => link.habitId === habitId && link.date === date,
+  )
+}
+
+/**
+ * Make a Link for a (Habit, Day) pair, returning a new GridState. A Link on a
+ * Future Day (Day > injected Today) is rejected: the same state is returned
+ * unchanged. Any Day from the Start Date up to and including Today is Linkable
+ * (backfill). Already-made Links are left as-is so the operation is idempotent.
+ */
+export function makeLink(
+  state: GridState,
+  { habitId, date, today }: MakeLinkArgs,
+): GridState {
+  const isFutureDay = toEpochDay(date) > toEpochDay(today)
+  if (isFutureDay) return state
+  if (hasLink(state, habitId, date)) return state
+  return { ...state, links: [...state.links, { habitId, date }] }
+}
+
+/**
+ * Break an existing Link for a (Habit, Day) pair, returning a new GridState.
+ * No clock is needed: a Link can always be broken once made. Breaking a Link
+ * that was never made leaves the state unchanged.
+ */
+export function breakLink(
+  state: GridState,
+  { habitId, date }: BreakLinkArgs,
+): GridState {
+  if (!hasLink(state, habitId, date)) return state
+  return {
+    ...state,
+    links: state.links.filter(
+      (link) => !(link.habitId === habitId && link.date === date),
+    ),
+  }
+}
+
 /** One Day row in the grid, already classified relative to the injected Today. */
 export interface Day {
   date: IsoDate

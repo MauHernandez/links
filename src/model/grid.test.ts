@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { buildDayList, createInitialState } from './grid'
+import {
+  breakLink,
+  buildDayList,
+  createInitialState,
+  makeLink,
+} from './grid'
+
+const hasLink = (
+  state: ReturnType<typeof createInitialState>,
+  habitId: string,
+  date: string,
+) => state.links.some((link) => link.habitId === habitId && link.date === date)
 
 describe('createInitialState — first run', () => {
   it('fixes the Start Date to the injected current date', () => {
@@ -17,6 +28,111 @@ describe('createInitialState — first run', () => {
   it('starts with no Links', () => {
     const state = createInitialState('2026-03-10')
     expect(state.links).toEqual([])
+  })
+})
+
+describe('makeLink / breakLink — making and breaking Links', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [],
+  })
+
+  it('makes a Link on a completable Day (Today)', () => {
+    const next = makeLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-05',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-1', '2026-01-05')).toBe(true)
+  })
+
+  it('backfills: makes a Link on a past completable Day', () => {
+    // Start Date Jan 1, today Jan 5 -> Jan 2 is a past completable Day.
+    const next = makeLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-02',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-1', '2026-01-02')).toBe(true)
+  })
+
+  it('rejects making a Link on a Future Day and leaves state unchanged', () => {
+    const before = base()
+    const next = makeLink(before, {
+      habitId: 'habit-1',
+      date: '2026-01-06',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-1', '2026-01-06')).toBe(false)
+    expect(next.links).toEqual(before.links)
+  })
+
+  it('does not read the clock: Start Date itself is completable and Linkable', () => {
+    const next = makeLink(base(), {
+      habitId: 'habit-2',
+      date: '2026-01-01',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-2', '2026-01-01')).toBe(true)
+  })
+
+  it('breaking an existing Link removes it', () => {
+    const made = makeLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-03',
+      today: '2026-01-05',
+    })
+
+    const broken = breakLink(made, { habitId: 'habit-1', date: '2026-01-03' })
+
+    expect(hasLink(broken, 'habit-1', '2026-01-03')).toBe(false)
+  })
+
+  it('is a symmetric toggle: make then break returns to empty', () => {
+    const start = base()
+    const made = makeLink(start, {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+    const broken = breakLink(made, { habitId: 'habit-1', date: '2026-01-04' })
+
+    expect(broken.links).toEqual(start.links)
+  })
+
+  it('making a Link does not disturb other Links', () => {
+    const first = makeLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-02',
+      today: '2026-01-05',
+    })
+    const second = makeLink(first, {
+      habitId: 'habit-2',
+      date: '2026-01-03',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(second, 'habit-1', '2026-01-02')).toBe(true)
+    expect(hasLink(second, 'habit-2', '2026-01-03')).toBe(true)
+  })
+
+  it('does not treat its input state as mutable', () => {
+    const before = base()
+    makeLink(before, {
+      habitId: 'habit-1',
+      date: '2026-01-05',
+      today: '2026-01-05',
+    })
+
+    expect(before.links).toEqual([])
   })
 })
 
