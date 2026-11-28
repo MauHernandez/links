@@ -3,10 +3,13 @@ import { localToday } from './adapters/clock'
 import { loadGridState, saveGridState } from './adapters/storage'
 import { HabitGrid } from './components/HabitGrid'
 import {
+  addHabit,
   breakLink,
   buildDayList,
   createInitialState,
   makeLink,
+  removeHabit,
+  renameHabit,
 } from './model/grid'
 import type { IsoDate } from './model/grid'
 
@@ -50,9 +53,25 @@ function App() {
     })
   }
 
+  // Forward Habit-editing intents into the pure model (persistence is automatic).
+  const handleAddHabit = () => setState((current) => addHabit(current))
+
+  const handleRenameHabit = (habitId: string, name: string) =>
+    setState((current) => renameHabit(current, { habitId, name }))
+
+  const handleRemoveHabit = (habitId: string) =>
+    setState((current) => removeHabit(current, { habitId }))
+
   return (
     <main className="min-h-full bg-neutral-50">
-      <HabitGrid state={state} days={days} onToggleLink={toggleLink} />
+      <HabitGrid
+        state={state}
+        days={days}
+        onToggleLink={toggleLink}
+        onAddHabit={handleAddHabit}
+        onRenameHabit={handleRenameHabit}
+        onRemoveHabit={handleRemoveHabit}
+      />
     </main>
   )
 }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addHabit,
   breakLink,
   buildDayList,
   createInitialState,
   makeLink,
+  removeHabit,
+  renameHabit,
 } from './grid'
 
 const hasLink = (
@@ -133,6 +136,146 @@ describe('makeLink / breakLink — making and breaking Links', () => {
     })
 
     expect(before.links).toEqual([])
+  })
+})
+
+describe('addHabit — adding a Habit column', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [{ habitId: 'habit-1', date: '2026-01-02' }],
+  })
+
+  it('appends one more Habit', () => {
+    const next = addHabit(base())
+    expect(next.habits).toHaveLength(3)
+  })
+
+  it('gives the new Habit an empty name ready to rename', () => {
+    const next = addHabit(base())
+    expect(next.habits[next.habits.length - 1].name).toBe('')
+  })
+
+  it('gives the new Habit an id distinct from every existing Habit', () => {
+    const next = addHabit(base())
+    const ids = next.habits.map((habit) => habit.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('keeps ids unique across repeated adds', () => {
+    const next = addHabit(addHabit(addHabit(base())))
+    const ids = next.habits.map((habit) => habit.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toHaveLength(5)
+  })
+
+  it('leaves existing Habits and their Links untouched', () => {
+    const before = base()
+    const next = addHabit(before)
+    expect(next.habits.slice(0, 2)).toEqual(before.habits)
+    expect(next.links).toEqual(before.links)
+  })
+
+  it('does not mutate its input state', () => {
+    const before = base()
+    addHabit(before)
+    expect(before.habits).toHaveLength(2)
+  })
+})
+
+describe('renameHabit — renaming preserves Links', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [
+      { habitId: 'habit-1', date: '2026-01-02' },
+      { habitId: 'habit-1', date: '2026-01-03' },
+      { habitId: 'habit-2', date: '2026-01-02' },
+    ],
+  })
+
+  it('renames the Habit identified by id', () => {
+    const next = renameHabit(base(), { habitId: 'habit-1', name: 'training' })
+    expect(next.habits.find((habit) => habit.id === 'habit-1')!.name).toBe(
+      'training',
+    )
+  })
+
+  it('keeps the Habit id stable and independent of the name', () => {
+    const next = renameHabit(base(), { habitId: 'habit-1', name: 'training' })
+    expect(next.habits.map((habit) => habit.id)).toEqual([
+      'habit-1',
+      'habit-2',
+    ])
+  })
+
+  it('preserves all of that Habit’s existing Links', () => {
+    const before = base()
+    const next = renameHabit(before, { habitId: 'habit-1', name: 'training' })
+    expect(next.links).toEqual(before.links)
+  })
+
+  it('does not rename any other Habit', () => {
+    const next = renameHabit(base(), { habitId: 'habit-1', name: 'training' })
+    expect(next.habits.find((habit) => habit.id === 'habit-2')!.name).toBe(
+      'study',
+    )
+  })
+
+  it('does not mutate its input state', () => {
+    const before = base()
+    renameHabit(before, { habitId: 'habit-1', name: 'training' })
+    expect(before.habits.find((habit) => habit.id === 'habit-1')!.name).toBe(
+      'gym',
+    )
+  })
+})
+
+describe('removeHabit — removing drops the Habit and its Links', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [
+      { id: 'habit-1', name: 'gym' },
+      { id: 'habit-2', name: 'study' },
+    ],
+    links: [
+      { habitId: 'habit-1', date: '2026-01-02' },
+      { habitId: 'habit-2', date: '2026-01-02' },
+      { habitId: 'habit-2', date: '2026-01-03' },
+    ],
+  })
+
+  it('drops the Habit identified by id', () => {
+    const next = removeHabit(base(), { habitId: 'habit-1' })
+    expect(next.habits.map((habit) => habit.id)).toEqual(['habit-2'])
+  })
+
+  it("drops that Habit's Links", () => {
+    const next = removeHabit(base(), { habitId: 'habit-1' })
+    expect(
+      next.links.some((link) => link.habitId === 'habit-1'),
+    ).toBe(false)
+  })
+
+  it('leaves the remaining Habits and their Links intact', () => {
+    const next = removeHabit(base(), { habitId: 'habit-1' })
+    expect(next.links).toEqual([
+      { habitId: 'habit-2', date: '2026-01-02' },
+      { habitId: 'habit-2', date: '2026-01-03' },
+    ])
+  })
+
+  it('does not mutate its input state', () => {
+    const before = base()
+    removeHabit(before, { habitId: 'habit-1' })
+    expect(before.habits).toHaveLength(2)
+    expect(before.links).toHaveLength(3)
   })
 })
 

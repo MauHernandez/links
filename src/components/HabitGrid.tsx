@@ -18,6 +18,12 @@ interface HabitGridProps {
   days: Day[]
   /** Forward a circle click back into the model (make on empty, break on filled). */
   onToggleLink: (habitId: string, date: IsoDate) => void
+  /** Add a new Habit column. */
+  onAddHabit: () => void
+  /** Rename a Habit by its stable id (identity is the id, not the name). */
+  onRenameHabit: (habitId: string, name: string) => void
+  /** Remove a Habit column (the model also drops its Links). */
+  onRemoveHabit: (habitId: string) => void
 }
 
 /**
@@ -25,7 +31,14 @@ interface HabitGridProps {
  * cell straight from model output, and forwards click intents via onToggleLink.
  * No domain logic lives here — make/break and Future-Day rules are the model's.
  */
-export function HabitGrid({ state, days, onToggleLink }: HabitGridProps) {
+export function HabitGrid({
+  state,
+  days,
+  onToggleLink,
+  onAddHabit,
+  onRenameHabit,
+  onRemoveHabit,
+}: HabitGridProps) {
   const { habits, links } = state
 
   const isLinked = (habitId: string, date: IsoDate) =>
@@ -47,11 +60,42 @@ export function HabitGrid({ state, days, onToggleLink }: HabitGridProps) {
               {habits.map((habit, index) => (
                 <th
                   key={habit.id}
-                  className="w-24 px-2 py-2 text-center text-sm font-medium text-neutral-500"
+                  className="w-24 px-2 py-2 align-top text-center text-sm font-medium text-neutral-500"
                 >
-                  {habit.name || `Habit ${index + 1}`}
+                  <div className="flex flex-col items-center gap-1">
+                    <input
+                      type="text"
+                      value={habit.name}
+                      placeholder={`Habit ${index + 1}`}
+                      aria-label={`Rename Habit ${index + 1}`}
+                      onChange={(event) =>
+                        onRenameHabit(habit.id, event.target.value)
+                      }
+                      className="w-full rounded border border-transparent bg-transparent px-1 py-0.5 text-center text-sm font-medium text-neutral-700 placeholder:font-normal placeholder:text-neutral-400 hover:border-neutral-200 focus:border-neutral-400 focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onRemoveHabit(habit.id)}
+                      aria-label={`Remove ${habit.name || `Habit ${index + 1}`}`}
+                      title="Remove Habit"
+                      className="text-xs text-neutral-300 hover:text-red-500"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </th>
               ))}
+              <th className="w-16 px-2 py-2 align-top text-center">
+                <button
+                  type="button"
+                  onClick={onAddHabit}
+                  aria-label="Add Habit"
+                  title="Add Habit"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 text-lg leading-none text-neutral-500 hover:border-neutral-500 hover:text-neutral-900"
+                >
+                  +
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -107,6 +151,7 @@ export function HabitGrid({ state, days, onToggleLink }: HabitGridProps) {
                       </td>
                     )
                   })}
+                  <td aria-hidden="true" />
                 </tr>
               )
             })}

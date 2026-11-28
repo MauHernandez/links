@@ -97,6 +97,76 @@ export function breakLink(
   }
 }
 
+/**
+ * Generate a stable, unique Habit id without reading the clock or any randomness,
+ * so the model stays pure and deterministic. Ids follow `habit-<n>`; the next id
+ * takes a number one past the highest already in use, so a new Habit never reuses
+ * an id (even one freed by a removal) and every id is distinct from the current set.
+ */
+function nextHabitId(habits: Habit[]): string {
+  const highest = habits.reduce((max, habit) => {
+    const match = /^habit-(\d+)$/.exec(habit.id)
+    if (match === null) return max
+    return Math.max(max, Number(match[1]))
+  }, 0)
+  return `habit-${highest + 1}`
+}
+
+/**
+ * Add a new Habit column, returning a new GridState. The Habit gets an empty name
+ * (ready to rename) and a stable unique id. Existing Habits and all Links are
+ * untouched.
+ */
+export function addHabit(state: GridState): GridState {
+  const habit: Habit = { id: nextHabitId(state.habits), name: '' }
+  return { ...state, habits: [...state.habits, habit] }
+}
+
+export interface RenameHabitArgs {
+  /** Which Habit to rename, by stable id. */
+  habitId: string
+  /** The new name (may be empty). */
+  name: string
+}
+
+/**
+ * Rename the Habit identified by id, returning a new GridState. Identity is the
+ * id, never the name, so the Habit keeps all its existing Links across a rename.
+ * An unknown id leaves the state unchanged.
+ */
+export function renameHabit(
+  state: GridState,
+  { habitId, name }: RenameHabitArgs,
+): GridState {
+  return {
+    ...state,
+    habits: state.habits.map((habit) =>
+      habit.id === habitId ? { ...habit, name } : habit,
+    ),
+  }
+}
+
+export interface RemoveHabitArgs {
+  /** Which Habit to remove, by stable id. */
+  habitId: string
+}
+
+/**
+ * Remove the Habit identified by id AND drop all of that Habit's Links, returning
+ * a new GridState. Other Habits and their Links are left intact. An unknown id
+ * leaves the state unchanged.
+ */
+export function removeHabit(
+  state: GridState,
+  { habitId }: RemoveHabitArgs,
+): GridState {
+  return {
+    ...state,
+    habits: state.habits.filter((habit) => habit.id !== habitId),
+    links: state.links.filter((link) => link.habitId !== habitId),
+  }
+}
+
 /** One Day row in the grid, already classified relative to the injected Today. */
 export interface Day {
   date: IsoDate
