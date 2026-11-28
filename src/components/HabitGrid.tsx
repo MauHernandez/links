@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isPerfectDay, linkCount } from '../model/grid'
+import { isLinked, isPerfectDay, linkCount } from '../model/grid'
 import type { Day, GridState, IsoDate } from '../model/grid'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -50,10 +50,7 @@ export function HabitGrid({
   onRenameHabit,
   onRemoveHabit,
 }: HabitGridProps) {
-  const { habits, links } = state
-
-  const isLinked = (habitId: string, date: IsoDate) =>
-    links.some((link) => link.habitId === habitId && link.date === date)
+  const { habits } = state
 
   // Position the view at Today on load. The ref is on the Today row; we scroll
   // it into the middle of the scroll container so it clears the sticky header.
@@ -73,11 +70,13 @@ export function HabitGrid({
       </header>
 
       {/* Single scroll container: horizontal when columns overflow, vertical
-          when the grid outgrows the viewport. mx-auto on the table centers it
-          with whitespace on wide (desktop) screens and lets it use the full
-          width on narrow (mobile) ones, while still scrolling when it overflows. */}
+          when the grid outgrows the viewport. The table is left-aligned and uses
+          the full width by default (mobile — no wasted side whitespace on a short
+          grid), and only centers with surrounding whitespace at md+ (desktop) via
+          md:mx-auto. Either way it still scrolls when the columns overflow, and the
+          sticky Day column / scroll-to-Today behavior are unaffected. */}
       <div className="min-h-0 flex-1 overflow-auto px-4 pb-16">
-        <table className="mx-auto border-separate border-spacing-0">
+        <table className="border-separate border-spacing-0 md:mx-auto">
           <thead>
             <tr>
               <th className="sticky top-0 left-0 z-30 bg-neutral-50 px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-neutral-400">
@@ -177,7 +176,7 @@ export function HabitGrid({
                         </td>
                       )
                     }
-                    const linked = isLinked(habit.id, day.date)
+                    const linked = isLinked(state, habit.id, day.date)
                     return (
                       <td key={habit.id} className="px-2 py-1.5 text-center">
                         <button

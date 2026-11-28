@@ -4,18 +4,20 @@ import {
   breakLink,
   buildDayList,
   createInitialState,
+  isLinked,
   isPerfectDay,
   linkCount,
   makeLink,
   removeHabit,
   renameHabit,
+  toggleLink,
 } from './grid'
 
 const hasLink = (
   state: ReturnType<typeof createInitialState>,
   habitId: string,
   date: string,
-) => state.links.some((link) => link.habitId === habitId && link.date === date)
+) => isLinked(state, habitId, date)
 
 describe('createInitialState — first run', () => {
   it('fixes the Start Date to the injected current date', () => {
@@ -89,6 +91,29 @@ describe('makeLink / breakLink — making and breaking Links', () => {
     expect(hasLink(next, 'habit-2', '2026-01-01')).toBe(true)
   })
 
+  it('rejects a Link before the Start Date and leaves state unchanged', () => {
+    const before = base()
+    const next = makeLink(before, {
+      habitId: 'habit-1',
+      date: '2025-12-31',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-1', '2025-12-31')).toBe(false)
+    expect(next).toBe(before)
+    expect(next.links).toEqual(before.links)
+  })
+
+  it('keeps Today itself Linkable at the upper bound', () => {
+    const next = makeLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-05',
+      today: '2026-01-05',
+    })
+
+    expect(hasLink(next, 'habit-1', '2026-01-05')).toBe(true)
+  })
+
   it('breaking an existing Link removes it', () => {
     const made = makeLink(base(), {
       habitId: 'habit-1',
@@ -138,6 +163,95 @@ describe('makeLink / breakLink — making and breaking Links', () => {
     })
 
     expect(before.links).toEqual([])
+  })
+})
+
+describe('toggleLink — one entry point that makes or breaks', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [{ id: 'habit-1', name: 'gym' }],
+    links: [],
+  })
+
+  it('makes a Link on an empty cell', () => {
+    const next = toggleLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+
+    expect(isLinked(next, 'habit-1', '2026-01-04')).toBe(true)
+  })
+
+  it('breaks a Link on a filled cell', () => {
+    const made = toggleLink(base(), {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+    const next = toggleLink(made, {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+
+    expect(isLinked(next, 'habit-1', '2026-01-04')).toBe(false)
+  })
+
+  it('is symmetric: toggle twice returns to the starting state', () => {
+    const start = base()
+    const once = toggleLink(start, {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+    const twice = toggleLink(once, {
+      habitId: 'habit-1',
+      date: '2026-01-04',
+      today: '2026-01-05',
+    })
+
+    expect(twice.links).toEqual(start.links)
+  })
+
+  it('respects the Future-Day bound: a toggle on a Future Day is rejected', () => {
+    const before = base()
+    const next = toggleLink(before, {
+      habitId: 'habit-1',
+      date: '2026-01-06',
+      today: '2026-01-05',
+    })
+
+    expect(isLinked(next, 'habit-1', '2026-01-06')).toBe(false)
+    expect(next).toBe(before)
+  })
+
+  it('respects the Start-Date bound: a toggle before the Start Date is rejected', () => {
+    const before = base()
+    const next = toggleLink(before, {
+      habitId: 'habit-1',
+      date: '2025-12-31',
+      today: '2026-01-05',
+    })
+
+    expect(isLinked(next, 'habit-1', '2025-12-31')).toBe(false)
+    expect(next).toBe(before)
+  })
+})
+
+describe('isLinked — the shared Link predicate', () => {
+  const base = () => ({
+    startDate: '2026-01-01',
+    habits: [{ id: 'habit-1', name: 'gym' }],
+    links: [{ habitId: 'habit-1', date: '2026-01-02' }],
+  })
+
+  it('is true for a (Habit, Day) pair that has a Link', () => {
+    expect(isLinked(base(), 'habit-1', '2026-01-02')).toBe(true)
+  })
+
+  it('is false for a pair with no Link', () => {
+    expect(isLinked(base(), 'habit-1', '2026-01-03')).toBe(false)
   })
 })
 

@@ -57,26 +57,63 @@ export interface BreakLinkArgs {
   date: IsoDate
 }
 
-function hasLink(state: GridState, habitId: string, date: IsoDate): boolean {
+/**
+ * Report whether a Link exists for a (Habit, Day) pair. The single predicate the
+ * rest of the model and the view share, so the "is this cell Linked?" question is
+ * answered in exactly one place. Pure query over state; no clock involved.
+ */
+export function isLinked(
+  state: GridState,
+  habitId: string,
+  date: IsoDate,
+): boolean {
   return state.links.some(
     (link) => link.habitId === habitId && link.date === date,
   )
 }
 
 /**
- * Make a Link for a (Habit, Day) pair, returning a new GridState. A Link on a
- * Future Day (Day > injected Today) is rejected: the same state is returned
- * unchanged. Any Day from the Start Date up to and including Today is Linkable
- * (backfill). Already-made Links are left as-is so the operation is idempotent.
+ * Make a Link for a (Habit, Day) pair, returning a new GridState. A Day is
+ * Linkable only when `Start Date ≤ Day ≤ Today`: a Future Day (Day > injected
+ * Today) and a Day before the Start Date are both rejected, returning the same
+ * state unchanged. Every Day in range is Linkable (backfill). Already-made Links
+ * are left as-is so the operation is idempotent.
  */
 export function makeLink(
   state: GridState,
   { habitId, date, today }: MakeLinkArgs,
 ): GridState {
-  const isFutureDay = toEpochDay(date) > toEpochDay(today)
-  if (isFutureDay) return state
-  if (hasLink(state, habitId, date)) return state
+  const epoch = toEpochDay(date)
+  const isFutureDay = epoch > toEpochDay(today)
+  const isBeforeStartDate = epoch < toEpochDay(state.startDate)
+  if (isFutureDay || isBeforeStartDate) return state
+  if (isLinked(state, habitId, date)) return state
   return { ...state, links: [...state.links, { habitId, date }] }
+}
+
+export interface ToggleLinkArgs {
+  /** Which Habit to toggle, by stable id. */
+  habitId: string
+  /** The Day to toggle, as `YYYY-MM-DD`. */
+  date: IsoDate
+  /** The injected current date. Never read from the clock inside the model. */
+  today: IsoDate
+}
+
+/**
+ * Toggle the Link for a (Habit, Day) pair, returning a new GridState: break it
+ * when already made, otherwise make it. Making defers to `makeLink`, so a toggle
+ * on a Future Day or a Day before the Start Date is rejected (state unchanged);
+ * breaking always succeeds. This is the single entry point the view uses so the
+ * make-vs-break decision lives in the model, not the UI.
+ */
+export function toggleLink(
+  state: GridState,
+  { habitId, date, today }: ToggleLinkArgs,
+): GridState {
+  return isLinked(state, habitId, date)
+    ? breakLink(state, { habitId, date })
+    : makeLink(state, { habitId, date, today })
 }
 
 /**
@@ -88,7 +125,7 @@ export function breakLink(
   state: GridState,
   { habitId, date }: BreakLinkArgs,
 ): GridState {
-  if (!hasLink(state, habitId, date)) return state
+  if (!isLinked(state, habitId, date)) return state
   return {
     ...state,
     links: state.links.filter(
@@ -185,7 +222,7 @@ export function linkCount(state: GridState, habitId: string): number {
  */
 export function isPerfectDay(state: GridState, date: IsoDate): boolean {
   if (state.habits.length === 0) return false
-  return state.habits.every((habit) => hasLink(state, habit.id, date))
+  return state.habits.every((habit) => isLinked(state, habit.id, date))
 }
 
 /** One Day row in the grid, already classified relative to the injected Today. */

@@ -4,12 +4,11 @@ import { loadGridState, saveGridState } from './adapters/storage'
 import { HabitGrid } from './components/HabitGrid'
 import {
   addHabit,
-  breakLink,
   buildDayList,
   createInitialState,
-  makeLink,
   removeHabit,
   renameHabit,
+  toggleLink,
 } from './model/grid'
 import type { IsoDate } from './model/grid'
 
@@ -17,9 +16,22 @@ import type { IsoDate } from './model/grid'
 const FUTURE_BUFFER = 7
 
 function App() {
-  // The clock is read exactly once here, at the adapter boundary, then injected
-  // into the pure grid model. The model itself never reads the clock.
-  const today = useMemo(() => localToday(), [])
+  // The clock is read only here, at the adapter boundary, then injected into the
+  // pure grid model. The model itself never reads the clock. Today lives in state
+  // so it can advance at local midnight while the tab stays open (stories 10, 34).
+  const [today, setToday] = useState<IsoDate>(() => localToday())
+
+  // Midnight rollover: a lightweight interval re-reads the local date and updates
+  // state ONLY when the date string actually changes, so a new row becomes Today
+  // at the natural start of the day without a reload. Polling (rather than a
+  // single timer to midnight) stays correct across sleep/wake and clock changes.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const current = localToday()
+      setToday((previous) => (previous === current ? previous : current))
+    }, 30_000)
+    return () => clearInterval(interval)
+  }, [])
 
   // Hydrate from localStorage when present; otherwise seed first-run state
   // (three placeholder Habits, Start Date = today). Both come from outside the
@@ -41,16 +53,10 @@ function App() {
     [state.startDate, today],
   )
 
-  // Forward the click intent into the pure model: filled -> break, empty -> make.
-  const toggleLink = (habitId: string, date: IsoDate) => {
-    setState((current) => {
-      const isLinked = current.links.some(
-        (link) => link.habitId === habitId && link.date === date,
-      )
-      return isLinked
-        ? breakLink(current, { habitId, date })
-        : makeLink(current, { habitId, date, today })
-    })
+  // Forward the click intent into the pure model. The model owns the make-vs-break
+  // decision (and the Future-Day / Start-Date bounds); the adapter only injects Today.
+  const handleToggleLink = (habitId: string, date: IsoDate) => {
+    setState((current) => toggleLink(current, { habitId, date, today }))
   }
 
   // Forward Habit-editing intents into the pure model (persistence is automatic).
@@ -67,7 +73,7 @@ function App() {
       <HabitGrid
         state={state}
         days={days}
-        onToggleLink={toggleLink}
+        onToggleLink={handleToggleLink}
         onAddHabit={handleAddHabit}
         onRenameHabit={handleRenameHabit}
         onRemoveHabit={handleRemoveHabit}
